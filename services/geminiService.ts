@@ -1,5 +1,5 @@
 
-import { GoogleGenAI, Modality } from "@google/genai";
+import { GoogleGenAI, Modality, Type } from "@google/genai";
 import type { AspectRatio } from '../types';
 
 declare global {
@@ -29,6 +29,36 @@ export const fileToBase64 = (file: File): Promise<string> => {
 };
 
 /**
+ * Generates an image from a text prompt using Gemini.
+ */
+export const generateImage = async (prompt: string): Promise<string> => {
+    if (!process.env.API_KEY) {
+        throw new Error("API_KEY environment variable is not set.");
+    }
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash-image',
+        contents: {
+            parts: [{ text: `Professional furniture photography, high-end interior design style, 8k resolution, cinematic lighting: ${prompt}` }],
+        },
+        config: {
+            imageConfig: {
+                aspectRatio: "16:9",
+            }
+        }
+    });
+    
+    for (const part of response.candidates?.[0]?.content?.parts || []) {
+        if (part.inlineData) {
+            return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+        }
+    }
+
+    throw new Error("Failed to generate illustration.");
+};
+
+/**
  * Edits an image using a text prompt with Gemini.
  */
 export const editImage = async (
@@ -55,9 +85,6 @@ export const editImage = async (
                     text: prompt,
                 },
             ],
-        },
-        config: {
-            responseModalities: [Modality.IMAGE],
         },
     });
     
@@ -118,10 +145,21 @@ export const generateVideo = async (
     return URL.createObjectURL(videoBlob);
 };
 
+export interface BlogSection {
+    heading: string;
+    body: string;
+    imagePrompt?: string;
+}
+
+export interface BlogPostResponse {
+    sections: BlogSection[];
+    conclusion: string;
+}
+
 /**
- * Generates full blog post content based on a title and excerpt.
+ * Generates full blog post content as structured sections with image prompts.
  */
-export const generateBlogPostContent = async (title: string, excerpt: string): Promise<string> => {
+export const generateBlogPostContent = async (title: string, excerpt: string): Promise<BlogPostResponse> => {
     if (!process.env.API_KEY) {
         throw new Error("API_KEY environment variable is not set.");
     }
@@ -129,16 +167,38 @@ export const generateBlogPostContent = async (title: string, excerpt: string): P
 
     const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
-        contents: `Write a professional, engaging, and detailed blog article for a furniture website. 
+        contents: `Write a professional, detailed, and engaging blog article for a furniture website.
         Title: "${title}"
-        Context: "${excerpt}"
+        Background: "${excerpt}"
         
         Requirements:
-        1. Use Markdown for formatting (headings, bullet points, bold text).
-        2. Keep it between 400-600 words.
-        3. Include practical advice and expert insights.
-        4. End with a helpful conclusion.`,
+        1. Break the content into 3 distinct sections.
+        2. For each section, provide a heading and a detailed body paragraph.
+        3. For the first and third sections, provide a descriptive AI image generation prompt that specifically illustrates the topic of that section.
+        4. Provide a final conclusion.`,
+        config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                    sections: {
+                        type: Type.ARRAY,
+                        items: {
+                            type: Type.OBJECT,
+                            properties: {
+                                heading: { type: Type.STRING },
+                                body: { type: Type.STRING },
+                                imagePrompt: { type: Type.STRING, description: "Only provide for sections 1 and 3. Describe a high-quality interior design scene." }
+                            },
+                            required: ["heading", "body"]
+                        }
+                    },
+                    conclusion: { type: Type.STRING }
+                },
+                required: ["sections", "conclusion"]
+            }
+        }
     });
 
-    return response.text || "Could not generate content at this time.";
+    return JSON.parse(response.text);
 };
