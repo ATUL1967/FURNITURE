@@ -1,7 +1,7 @@
+
 import { GoogleGenAI, Modality } from "@google/genai";
 import type { AspectRatio } from '../types';
 
-// Fix: Define AIStudio interface in global scope to resolve declaration conflicts.
 declare global {
     interface AIStudio {
         hasSelectedApiKey: () => Promise<boolean>;
@@ -9,16 +9,12 @@ declare global {
     }
 
     interface Window {
-        // Fix: Made 'aistudio' optional to resolve declaration conflict. This happens when another part of the codebase declares the same property with a different modifier (e.g., as optional).
         aistudio?: AIStudio;
     }
 }
 
-
 /**
  * Converts a File object to a base64 encoded string.
- * @param file The file to convert.
- * @returns A promise that resolves with the base64 string.
  */
 export const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -26,7 +22,6 @@ export const fileToBase64 = (file: File): Promise<string> => {
         reader.readAsDataURL(file);
         reader.onload = () => {
             const result = reader.result as string;
-            // Remove the data URI prefix (e.g., "data:image/png;base64,")
             resolve(result.split(',')[1]);
         };
         reader.onerror = (error) => reject(error);
@@ -35,10 +30,6 @@ export const fileToBase64 = (file: File): Promise<string> => {
 
 /**
  * Edits an image using a text prompt with Gemini.
- * @param base64Image The base64 encoded image data.
- * @param mimeType The MIME type of the image.
- * @param prompt The text prompt describing the edits.
- * @returns A promise that resolves with a data URL of the edited image.
  */
 export const editImage = async (
     base64Image: string,
@@ -70,7 +61,7 @@ export const editImage = async (
         },
     });
     
-    for (const part of response.candidates[0].content.parts) {
+    for (const part of response.candidates?.[0]?.content?.parts || []) {
         if (part.inlineData) {
             const base64ImageBytes: string = part.inlineData.data;
             return `data:${part.inlineData.mimeType};base64,${base64ImageBytes}`;
@@ -82,11 +73,6 @@ export const editImage = async (
 
 /**
  * Generates a video from an image and a text prompt using Veo.
- * @param base64Image The base64 encoded starting image.
- * @param mimeType The MIME type of the image.
- * @param prompt The text prompt for the video.
- * @param aspectRatio The desired aspect ratio of the video.
- * @returns A promise that resolves with an object URL for the generated video.
  */
 export const generateVideo = async (
     base64Image: string,
@@ -97,7 +83,6 @@ export const generateVideo = async (
      if (!process.env.API_KEY) {
         throw new Error("API_KEY environment variable is not set. Please select one.");
     }
-    // Create new instance to ensure latest key is used.
     const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     
     let operation = await ai.models.generateVideos({
@@ -131,4 +116,29 @@ export const generateVideo = async (
 
     const videoBlob = await videoResponse.blob();
     return URL.createObjectURL(videoBlob);
+};
+
+/**
+ * Generates full blog post content based on a title and excerpt.
+ */
+export const generateBlogPostContent = async (title: string, excerpt: string): Promise<string> => {
+    if (!process.env.API_KEY) {
+        throw new Error("API_KEY environment variable is not set.");
+    }
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: `Write a professional, engaging, and detailed blog article for a furniture website. 
+        Title: "${title}"
+        Context: "${excerpt}"
+        
+        Requirements:
+        1. Use Markdown for formatting (headings, bullet points, bold text).
+        2. Keep it between 400-600 words.
+        3. Include practical advice and expert insights.
+        4. End with a helpful conclusion.`,
+    });
+
+    return response.text || "Could not generate content at this time.";
 };

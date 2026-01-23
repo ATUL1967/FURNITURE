@@ -4,8 +4,21 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gemini Media Studio</title>
+    <title>Furniture Made Easy | AI Design Studio</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        .prose h1, .prose h2, .prose h3 { color: white !important; font-weight: 800; margin-top: 2rem; margin-bottom: 1rem; }
+        .prose ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1.5rem; }
+        .prose p { margin-bottom: 1.25rem; }
+        .prose strong { color: #818cf8; }
+    </style>
 <script type="importmap">
 {
   "imports": {
@@ -17,7 +30,7 @@
 }
 </script>
 </head>
-<body class="bg-gray-900 text-white">
+<body class="bg-gray-900 text-white selection:bg-indigo-500 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
 </body>
